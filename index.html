@@ -268,10 +268,10 @@ void main(){
   local=p;rim=edge;N=normal;
   // Keep the optical axis normal to the ring. Each fin has the same local rake.
   float a=info.x+info.w;
-  float twist=.40+info.z*.31;
+  float twist=.40+info.z*.26;
   vec2 rz=rot(twist)*p.xy;
   vec2 nn=rot(twist)*normal.xy;
-  float rad=2.28+info.z*.245+rz.x;
+  float rad=2.28+info.z*.16+rz.x;
   float lean=.42*rz.x-.52*rz.y;
   P=vec3(rot(a)*vec2(rad,lean-p.z),rz.y+info.z*.28);
   N=vec3(rot(a)*vec2(nn.x+.42*normal.z,-normal.z),nn.y-.52*normal.z);
@@ -650,7 +650,7 @@ function mount(host,{effect='laminas',poster=''}={}){
       data=new Float32Array(count*4)
     }else if(mode==='anel'){
       // Equal scale in X and Y leaves the full circular silhouette visible.
-      h=max(7.48,7.22/aspect);w=h*aspect
+      h=max(7.52,7.52/aspect);w=h*aspect
       data=new Float32Array(N*4)
       for(let i=0;i<N;i++)data[4*i]=2*PI*i/N
     }else{
