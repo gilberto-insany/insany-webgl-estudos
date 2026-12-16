@@ -296,7 +296,8 @@ void main(){
     N.xy=rot(.78539816)*N.xy;
     P.yz=rot(-.99)*P.yz;
     N.yz=rot(-.99)*N.yz;
-    P+=vec3(info.xy,0.);
+    // Account for row depth so the raised tile passes above the rear row.
+    P+=vec3(info.xy,clamp(-info.y*1.524,-9.,9.));
   }
   gl_Position=vec4(2.*P.xy/frame,-P.z/12.,1.);
 }`
@@ -601,6 +602,20 @@ function mount(host,{effect='laminas',poster=''}={}){
   const velocity=new Float32Array(count)
   const focus=new Float32Array(3)
   let flipTime=0,overCenter=false,opening=false,dwell=0
+  let phase=0,idleTimer=0
+  function cancelIdle(){
+    clearTimeout(idleTimer)
+    idleTimer=0
+  }
+  function waitForFlip(){
+    if(idleTimer||instant||overCenter||opening||flipTime||contact!==null)return
+    idleTimer=setTimeout(()=>{
+      idleTimer=0
+      if(mode!=='pecas'||instant||!gpu||!visible||document.hidden||dead)return
+      opening=true
+      schedule()
+    },4000)
+  }
   const flipDuration=.99
   function schedule(){
     if(!frameId&&gpu&&visible&&!document.hidden&&!dead)frameId=requestAnimationFrame(tick)
@@ -609,6 +624,7 @@ function mount(host,{effect='laminas',poster=''}={}){
     const width=host.clientWidth,height=host.clientHeight
     if(!width||!height)return
     const aspect=width/height
+    cancelIdle()
     velocity.fill(0)
     opening=overCenter=false;flipTime=dwell=0;focus.fill(0)
     audio.reset()
@@ -621,12 +637,12 @@ function mount(host,{effect='laminas',poster=''}={}){
       data=new Float32Array(N*4)
       for(let i=0;i<N;i++)data[4*i]=2*PI*i/N
     }else{
-      w=max(4.42,min(12.6,7.15*(aspect*9/16)**.60));h=min(26,w/aspect);w=h*aspect
-      const items=[],x0=0,y0=0
-      const cols=Math.ceil(w/4.14)+2,rows=Math.ceil(h/2.4)+2
+      w=max(5.22,min(15,8.53*(aspect*9/16)**.60));h=min(26,w/aspect);w=h*aspect
+      const items=[],stepX=1.69,stepY=.97
+      const cols=Math.ceil(w/(2*stepX))+2,rows=Math.ceil(h/stepY)+2
       for(let j=-rows;j<=rows;j++){
         for(let i=-cols;i<=cols;i++){
-          const x=x0+2.07*(2*i+j%2),y=y0+1.20*j
+          const x=stepX*(2*i+j%2),y=stepY*j
           if(abs(x)<w*.5+2.7&&abs(y)<h*.5+2.3)items.push(x,y,0,0)
         }
       }
@@ -682,12 +698,18 @@ function mount(host,{effect='laminas',poster=''}={}){
     }
   }
   function ring(x,y,dt){
+    if(!instant){
+      phase=(phase-dt*2*PI/90)%(2*PI)
+      dirty=true
+    }
     const direction=Math.atan2(y,x)+.18
     const radius=Math.hypot(y,x)
     const strength=pointer?smooth((radius-.99)/.44)*smooth((4.06-radius)/.65):0
     if(pointer)audio.cue('anel',strength>.18?Math.round(direction*12/PI):null,pointer.x)
     for(let j=0;j<N;j++){
-      const i=j*4,dist=2*sin((direction-data[i])*.5)
+      const i=j*4
+      data[i]=2*PI*j/N+phase
+      const dist=2*sin((direction-data[i])*.5)
       const k=gauss(dist/.59)*strength
       approach(i+1,smooth(k*1.05),k>data[i+1]?15:8,dt)
       spring(i+2,k,dt,12,15)
@@ -736,6 +758,7 @@ function mount(host,{effect='laminas',poster=''}={}){
         approach(i+3,hit&&!instant?1:0,hit?14:9,dt)
       }
     }
+    waitForFlip()
     if(pointer)audio.cue('pecas',active,pointer.x)
   }
   function sqSin(k){return sin(PI*sat(k))**2}
@@ -758,9 +781,10 @@ function mount(host,{effect='laminas',poster=''}={}){
     if(dirty)schedule()
     else prev=0
   }
-  function release(){pointer=null;contact=null;overCenter=false;audio.reset();schedule()}
+  function release(){cancelIdle();pointer=null;contact=null;overCenter=false;audio.reset();schedule()}
   function track(e){
     if(!e.isPrimary||e.pointerType==='touch'&&e.pointerId!==contact)return
+    cancelIdle()
     const rect=host.getBoundingClientRect()
     pointer={x:sat((e.clientX-rect.left)/rect.width),y:sat((e.clientY-rect.top)/rect.height)}
     schedule()
@@ -783,6 +807,7 @@ function mount(host,{effect='laminas',poster=''}={}){
   listen(canvas,'webglcontextrestored',()=>choose(mode))
   const ro=new ResizeObserver(size)
   const io=new IntersectionObserver(([entry])=>{
+    cancelIdle()
     visible=entry.isIntersecting
     if(visible){prev=0;schedule()}
   })
@@ -792,7 +817,7 @@ function mount(host,{effect='laminas',poster=''}={}){
     setSound:audio.set,
     release,
     destroy(){
-      dead=true;audio.destroy();cancelAnimationFrame(frameId);abort.abort();io.disconnect();ro.disconnect()
+      dead=true;cancelIdle();audio.destroy();cancelAnimationFrame(frameId);abort.abort();io.disconnect();ro.disconnect()
       gpu?.destroy();canvas.remove();host.style.cssText=original;delete host.dataset.mode
     }
   }
