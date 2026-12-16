@@ -289,8 +289,8 @@ void main(){
     // Rotate about local Y before applying the isometric camera. That edge rises first.
     bool center=dot(info.xy,info.xy)<.01;
     float theta=center?info.w:0.;
-    float tilt=0.;
-    float lift=center?info.z:0.;
+    float tilt=center?0.:.046*info.w;
+    float lift=center?info.z:.084*info.w;
     P=p;
     P.yz=rot(tilt)*P.yz;
     N.yz=rot(tilt)*N.yz;
@@ -329,7 +329,7 @@ void main(){
   bool center=dot(item.xy,item.xy)<.01;
   if(pass==1){
     vec2 d=local.xy*vec2(2.45,2.75);
-    float rise=center?item.z:0.;
+    float rise=center?item.z:.084*item.w;
     float k=dot(d,d)/(1.+.42*rise);
     float alpha=.137*exp(-k*.91)+.092*exp(-k*2.2)+.051*exp(-k*.46);
     alpha*=1.-smoothstep(.80,1.,max(abs(local.x),abs(local.y)));
@@ -840,6 +840,7 @@ function mount(host,{effect='laminas',poster=''}={}){
         const hit=pointer&&dist<0
         if(hit)active=i/4
         approach(i+2,hit?1:0,hit?17:9,dt)
+        approach(i+3,hit&&!instant?1:0,hit?14:9,dt)
       }
     }
     if(pointer)audio.cue('pecas',active,pointer.x)
