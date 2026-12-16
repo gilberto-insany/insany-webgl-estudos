@@ -616,7 +616,7 @@ function mount(host,{effect='laminas',poster=''}={}){
       schedule()
     },4000)
   }
-  const flipDuration=.99
+  const flipDuration=.99, purpleRestLift=.237
   function schedule(){
     if(!frameId&&gpu&&visible&&!document.hidden&&!dead)frameId=requestAnimationFrame(tick)
   }
@@ -638,7 +638,7 @@ function mount(host,{effect='laminas',poster=''}={}){
       for(let i=0;i<N;i++)data[4*i]=2*PI*i/N
     }else{
       w=max(5.22,min(15,8.53*(aspect*9/16)**.60));h=min(26,w/aspect);w=h*aspect
-      const items=[],stepX=1.69,stepY=.97
+      const items=[],stepX=1.49,stepY=.82
       const cols=Math.ceil(w/(2*stepX))+2,rows=Math.ceil(h/stepY)+2
       for(let j=-rows;j<=rows;j++){
         for(let i=-cols;i<=cols;i++){
@@ -720,10 +720,11 @@ function mount(host,{effect='laminas',poster=''}={}){
   function pieces(x,y,dt){
     let active=null
     for(let i=0;i<data.length;i+=4){
-      const dx=abs(x-data[i]),dy=max(0,abs(y-data[i+1]-(data[i]===0&&data[i+1]===0 ? .115:0))-.0794)/cos(.99)
+      const center=data[i]===0&&data[i+1]===0
+      const restY=data[i+1]+(center?purpleRestLift*sin(.99):0)
+      const dx=abs(x-data[i]),dy=max(0,abs(y-restY)-.0794)/cos(.99)
       const u=(dx+dy)*Math.SQRT1_2-.708,v=abs(dx-dy)*Math.SQRT1_2-.708
       const dist=Math.hypot(max(0,u),max(0,v))-.292
-      const center=data[i]===0&&data[i+1]===0
       if(center){
         const lifted=abs(x)+1.82*abs(y-.34)<1.38
         const over=!!pointer&&(dist<0||(overCenter&&(dist<.105||lifted)))
@@ -749,7 +750,7 @@ function mount(host,{effect='laminas',poster=''}={}){
         }
         // First lift, then roll up from the left edge, then settle on the white face.
         const t=flipTime
-        data[i+2]=.137+.36*smooth(t/.23)+.34*sqSin((t-.22)/.60)-.36*smooth((t-.82)/.18)
+        data[i+2] = purpleRestLift+.36*smooth(t/.23)+.38*sqSin((t-.22)/.60)-.36*smooth((t-.82)/.18)
         data[i+3]=PI*smooth((t-.22)/.60)
       }else{
         const hit=pointer&&dist<0
